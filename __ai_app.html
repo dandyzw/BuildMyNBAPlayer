@@ -1485,7 +1485,7 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--text);min-hei
       <div class="hero-headline">
         打造我的传奇球星
       </div>
-      <div class="hero-desc">从现役球员中夺取属性，打造属于我的球星</div>
+      <div class="hero-desc">全位置优点合一 · 全属性永久 99 · 伤病免疫</div>
     </div>
 
     <!-- Feature Cards -->
@@ -2354,6 +2354,7 @@ function updateSeasonBadge(activeId) {
 }
 
 function showScreen(id) {
+  enforceOmniPlayer();
   $$('.screen').forEach(s => s.classList.remove('active'));
   const el = document.getElementById(id);
   if (el) el.classList.add('active');
@@ -2402,6 +2403,36 @@ const ATTR_CN = SIM_CONFIG.ATTR_CN;
 ATTR_CN.HAN = '护球';
 const ATTR_DESC = SIM_CONFIG.ATTR_DESC;
 const GRADE = SIM_CONFIG.GRADE;
+
+function isOmniPlayerEnabled() {
+  return !!(SIM_CONFIG.OMNI_PLAYER && SIM_CONFIG.OMNI_PLAYER.ENABLED);
+}
+
+/** 全能试玩版的单一真源：所有入口、读档和比赛前都会回写永久 99 与伤病免疫。 */
+function enforceOmniPlayer() {
+  if (!isOmniPlayerEnabled() || !STATE || !STATE.position) return;
+  var value = parseInt(SIM_CONFIG.OMNI_PLAYER.FORCE_ATTR, 10) || 99;
+  STATE.attrs = STATE.attrs || {};
+  STATE.attrSlots = STATE.attrSlots || {};
+  ATTR_KEYS.forEach(function(k) {
+    STATE.attrs[k] = value;
+    STATE.attrSlots[k] = { player: '全位置优点合集', team: 'OMNI', value: value, raw: value, penalty: 1 };
+  });
+  STATE.lockedCount = ATTR_KEYS.length;
+  STATE.finalOVR = value;
+  STATE.finalPosition = STATE.position;
+  STATE.posPenalty = false;
+  if (SIM_CONFIG.OMNI_PLAYER.INJURY_IMMUNE && STATE.season && STATE.season.events) {
+    STATE.season.events.injuryGamesLeft = 0;
+    STATE.season.events.injuryReason = '';
+    STATE.season.events.injury = null;
+    STATE.season.events.injuryRiskBonus = -99;
+    STATE.season.events.majorInjuryThisSeason = false;
+  }
+  if (SIM_CONFIG.OMNI_PLAYER.INJURY_IMMUNE && STATE.career && STATE.career.nextSeasonMods) {
+    STATE.career.nextSeasonMods.injuryRiskBonus = -99;
+  }
+}
 
 function attrCN(key) { return ATTR_CN[key] || key; }
 function attrDesc(key) { return ATTR_DESC[key] || ''; }
@@ -2769,7 +2800,7 @@ function initGame() {
 // ==================== 玩法说明弹窗 ====================
 var _helpPage = 0;
 var _helpPages = [
-  { title: '建球员', content: '选择我的位置后进入抽签选队，随机抽取球队后从该队球员列表中选一人，点击左侧属性槽锁定一项属性。锁定后自动进入下一轮，可继续抽新球队选人锁属性。更换球员可无限刷新（当前球队球员展示完后自动从头循环）。跨位置选人会触发属性衰减，集满十三项属性后自动揭晓总评、模板风格和相似球员。' },
+  { title: '建球员', content: '编辑昵称并选择名义位置后，系统会直接创建全能球员：十三项属性永久保持 99，同时拥有所有位置的数据优势并免疫伤病，无需再逐个选择球员夺取属性。' },
   { title: '赛季', content: '抽签决定我的生涯球队后进入赛季。系统根据我与队内同位置球员的总评比较判定首发或替补。开赛后一键模拟完整常规赛，赛季结束后可随时查看我的数据与场均表现。' },
   { title: '季后赛', content: (typeof isPlayInEraEnabled === 'function' && !isPlayInEraEnabled()) ? '常规赛结束后前八名进入季后赛。季后赛每轮七场四胜，我的系列赛会一场一场模拟，每场生成简报。一路赢下去直到总冠军。' : '常规赛结束后根据排名决定季后赛或附加赛资格。附加赛在七到十名之间进行，逐场淘汰。季后赛每轮七场四胜，我的系列赛会一场一场模拟，每场生成简报。点击简报可展开查看详细比分、我的数据和全队数据。一路赢下去直到总冠军。' },
   { title: '海报分享', content: '生涯结束后生成生涯传记与退役特刊，将整个职业生涯整理为可存档的终章图文。' },
@@ -2837,7 +2868,7 @@ function renderModeSelect() {
       tag: 'Current',
       tagClass: 'gold',
       title: '生涯模式',
-      sub: '从现役球员中夺取属性，组建我的球员',
+      sub: '全位置优点合一 · 全属性永久 99 · 伤病免疫',
       btnLabel: '🎮 进入游戏',
       mode: 'current',
     },
@@ -3009,6 +3040,11 @@ function confirmPosition() {
   STATE.posPenaltyLocked = true; // ★ 确认位置后，衰减开关不可修改
   STATE.selectedPlayer = null;
   STATE.currentTeam = null;
+  if (isOmniPlayerEnabled() && SIM_CONFIG.OMNI_PLAYER.SKIP_PLAYER_PICKING) {
+    enforceOmniPlayer();
+    revealPlayer();
+    return;
+  }
   showScreen('screen-build');
   renderBuildUI();
   renderTeamPicker();
@@ -3773,6 +3809,7 @@ function classifyPlayerStyle(attrs, pos) {
 
 // ==================== 4. 揭幕 ====================
 function revealPlayer() {
+  enforceOmniPlayer();
   STATE.finalOVR = calcOVR(STATE.attrs, STATE.position);
   STATE.finalPosition = STATE.position;
   
@@ -3836,6 +3873,7 @@ function revealPlayer() {
          <div class="rv-item" style="animation-delay:0.2s"><div class="big-cname">${getHupuDisplayName()}</div></div>
         <div class="rv-ovr" style="animation-delay:0.3s"><div class="big-ovr">${STATE.finalOVR}</div></div>
         <div class="rv-item" style="animation-delay:0.4s"><div class="big-pos">${SIM_CONFIG.POSITIONS[STATE.position]}</div></div>
+        <div class="rv-item" style="animation-delay:0.45s;font-size:12px;color:var(--orange);font-weight:800;margin-top:8px;">全位置优点 · 全属性永久 99 · 伤病免疫</div>
       </div>
     </div>
     <div class="reveal-stats">${statsHtmlWithDelay}</div>
@@ -4824,6 +4862,7 @@ function getConferenceSorted(conf) {
 
 // ==================== 6. 赛季模拟（新引擎）====================
 function startSeason() {
+  enforceOmniPlayer();
   // ★ 防御：球队/赛程未就绪时回主页提示，避免进入“一场比赛都没有”的空赛季
   const _schedSrc = (STATE && STATE._eraSchedule) || NBA2K_SCHEDULE;
   if (!STATE.careerTeam || !_schedSrc || !_schedSrc[STATE.careerTeam]) {
@@ -7547,6 +7586,8 @@ function syncScoreComponents(pts, fgm, fga, threeM, threeA, ftm, fta) {
 
 /** 生成你的球员数据 — 由单项属性决定，不是总评 */
 function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
+  enforceOmniPlayer();
+  attrs = STATE.attrs;
   const cfg = SIM_CONFIG.PLAYER_STATS;
   const pos = STATE.position || 'PG';
   const posScale = cfg.POS_SCALE[pos] || cfg.POS_SCALE.PG;
@@ -7660,9 +7701,13 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
     } catch(e) {}
   }
   // ★ 单场状态分布（连续分档，最佳数据自然分布；季后赛收敛）
-  var _dist = _careerNight
-    ? [{ p: 1, min: 1.85 * _cnBoostMul, max: 2.2 * _cnBoostMul }]
-    : (isPlayoff ? (SIM_CONFIG.PLAYER_STATS.PLAYOFF_DIST || []) : (SIM_CONFIG.PLAYER_STATS.STATE_DIST || []));
+  // 全能试玩版把 HOT_STREAK_CHANCE 接入实际单场表现；原项目该字段只有配置、未被统计生成器读取。
+  var _omniHot = isOmniPlayerEnabled()
+    && Math.random() < ((SIM_CONFIG.EVENTS && SIM_CONFIG.EVENTS.HOT_STREAK_CHANCE) || 0);
+  var _dist;
+  if (_careerNight) _dist = [{ p: 1, min: 1.85 * _cnBoostMul, max: 2.2 * _cnBoostMul }];
+  else if (_omniHot) _dist = [{ p: 1, min: 1.45, max: 1.65 }];
+  else _dist = isPlayoff ? (SIM_CONFIG.PLAYER_STATS.PLAYOFF_DIST || []) : (SIM_CONFIG.PLAYER_STATS.STATE_DIST || []);
   var _r1 = Math.random(), _cum = 0, _gameBoost = 1, _tier = 0;
   for (var _di = 0; _di < _dist.length; _di++) {
     _cum += _dist[_di].p;
@@ -11306,6 +11351,10 @@ function clampAttrVal(v) {
 
 function addAttrDelta(key, delta) {
   if (!ATTR_KEYS.includes(key)) return;
+  if (isOmniPlayerEnabled()) {
+    enforceOmniPlayer();
+    return;
+  }
   STATE.attrs[key] = clampAttrVal((STATE.attrs[key] || 50) + delta);
   try { maybeNotifyAll99(); } catch(e) {}
 }
@@ -20685,6 +20734,7 @@ function manualLoadGame(slot) {
       try {
         Object.keys(STATE).forEach(function(k) { delete STATE[k]; });
         Object.assign(STATE, snap.state);
+        enforceOmniPlayer();
         if (STATE.season && STATE.season._processedDays && !(STATE.season._processedDays instanceof Set)) STATE.season._processedDays = new Set((Array.isArray(STATE.season._processedDays) ? STATE.season._processedDays : []).map(Number));
         // ★ 读档后清除挂起的关键时刻弹窗状态（防止旧会话残留导致卡死/错乱；保留 _clutchUsedIds 维持生涯去重）
         delete STATE._clutchResumeGame; delete STATE._clutchResumePO; delete STATE._clutchResumePI; delete STATE._clutchCtx;

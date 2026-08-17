@@ -133,6 +133,17 @@ function recordChainMilestone(title, choiceLabel, msg) {
 
 function applyEventConsequence(d, ctx, opts) {
   if (!d) return null;
+  var _omniImmune = typeof isOmniPlayerEnabled === 'function' && isOmniPlayerEnabled()
+    && SIM_CONFIG.OMNI_PLAYER && SIM_CONFIG.OMNI_PLAYER.INJURY_IMMUNE;
+  if (_omniImmune && d._consequence === 'injury') {
+    d = Object.assign({}, d, {
+      _consequence: null,
+      _majorInjury: false,
+      _games: 0,
+      desc: '身体检查无碍，继续出战',
+      body: (d.body || '') + '<br><br>全能体质生效：检查结果无碍，不会缺席比赛。'
+    });
+  }
   // ★ 经济层：事件加钱/扣钱（_money: { delta, reason, lockHint? }）
   if (d._money) {
     try {
@@ -263,6 +274,7 @@ function applyEventConsequence(d, ctx, opts) {
     Object.keys(d._attrDelta).forEach(function(k) {
       STATE.attrs[k] = Math.max(40, Math.min(99, (parseInt(STATE.attrs[k]) || 40) + (d._attrDelta[k] || 0)));
     });
+    if (typeof enforceOmniPlayer === 'function') enforceOmniPlayer();
     try { STATE.finalOVR = calcOVR(STATE.attrs); } catch(e) {}
   }
   return d;
