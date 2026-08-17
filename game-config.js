@@ -28,6 +28,20 @@ const SIM_CONFIG = {
     CROSS_POS_PENALTY: true,
   },
 
+  /** 私人试玩版：全能 99 球员。 */
+  OMNI_PLAYER: {
+    ENABLED: true,
+    FORCE_ATTR: 99,
+    INJURY_IMMUNE: true,
+    SKIP_PLAYER_PICKING: true,
+    HOT_GAME_FGA: { min: 36, max: 40 },
+    HOT_GAME_REB: { min: 18, max: 22 },
+    HOT_GAME_AST: { min: 18, max: 22 },
+    SHOOTING_PCT: 0.995,
+    TEAMMATE_POINTS: { min: 25, max: 50 },
+    SINGLE_GAME_CAPS: { pts: 200, reb: 50, ast: 50, fga: 82 },
+  },
+
   // ============================================================
   // 1.5 各位置属性平均值（从真实NBA2K数据计算，用于跨位置衰减）
   // 公式: 衰减系数 = min(1.0, 你的位置该属性平均值 / 来源位置该属性平均值)
@@ -175,12 +189,12 @@ const SIM_CONFIG = {
   /** 随机事件概率（每节） */
   EVENTS: {
     /** 球员爆发概率 */
-    HOT_STREAK_CHANCE: 0.08,
+    HOT_STREAK_CHANCE: 0.98,
     /** 爆发时单节得分加成 */
     HOT_STREAK_BONUS: { min: 4, max: 12 },
     
     /** 主力受伤概率（每场） */
-    INJURY_CHANCE: 0.03,
+    INJURY_CHANCE: 0,
     /** 受伤缺席场次 */
     INJURY_GAMES: { min: 3, max: 15 },
     
@@ -199,7 +213,7 @@ const SIM_CONFIG = {
   /** 你的球员数据生成系数 */
   PLAYER_STATS: {
     /** 各位置球权占比 */
-    USAGE: { PG: 0.20, SG: 0.21, SF: 0.18, PF: 0.16, C: 0.17 },
+    USAGE: { PG: 0.21, SG: 0.21, SF: 0.21, PF: 0.21, C: 0.21 },
 
     /** ★ 模块三：使用率上限与当家球星球权加成 */
     USAGE_CAP: 2.2,
@@ -213,8 +227,8 @@ const SIM_CONFIG = {
     /** ★ 玩家专属年龄曲线：巅峰延长到 26-34（NPC 仍走上方 PEAK），
      *  35-37 平缓过渡，38-40 暮年严重下滑（与 NPC 同等衰退幅度） */
     PLAYER_PEAK: {
-      young: 0.95, primeStart: 26, primeEnd: 34, primeFactor: 1.08,
-      midStart: 35, midEnd: 37, midFactor: 0.95, lateFactor: 0.90,
+      young: 1.08, primeStart: 18, primeEnd: 50, primeFactor: 1.08,
+      midStart: 51, midEnd: 51, midFactor: 1.08, lateFactor: 1.08,
     },
 
     /** ★ 老将赛季场均下限（38+ 平滑退化）：玩家历史顶级一档，末期保持稳定输出。
@@ -273,43 +287,39 @@ const SIM_CONFIG = {
     },
 
     /** ★ 模块三/四：篮板/助攻基准系数（玩家） */
-    REB_BASE: 11.5,
-    AST_BASE: 9.3,
+    REB_BASE: 13.5,
+    AST_BASE: 12,
     /** ★ 模块四：NPC 基准系数（略低于玩家，保持主角略强） */
     NPC_REB_BASE: 12,
     NPC_AST_BASE: 10.5,
 
     /** ★ 位置专业化：非主项属性效率帽（全 99 也受位置限制） */
     POS_CAP: {
-      PG: { REB: 74, STR: 78 },
-      SG: { REB: 76, PAS: 84, STR: 78 },
-      SF: { REB: 84, PAS: 90 },
-      PF: { PAS: 90, HAN: 74, threePT: 82 },
-      C:  { PAS: 76, HAN: 70, threePT: 72, PDEF: 86 },
+      PG: {}, SG: {}, SF: {}, PF: {}, C: {},
     },
     /** ★ 位置抢断/盖帽数据天花板（全 99 也不偏离位置现实） */
     POS_STAT_CAP: {
-      PG: { stl: 3.0, blk: 1.5 },
-      SG: { stl: 2.8, blk: 1.5 },
-      SF: { stl: 2.5, blk: 2.0 },
-      PF: { stl: 2.2, blk: 3.2 },
-      C:  { stl: 2.0, blk: 4.7 },
+      PG: { stl: 3.0, blk: 4.7 },
+      SG: { stl: 3.0, blk: 4.7 },
+      SF: { stl: 3.0, blk: 4.7 },
+      PF: { stl: 3.0, blk: 4.7 },
+      C:  { stl: 3.0, blk: 4.7 },
     },
     /** ★ 各位置抢断/盖帽数据系数（全 99 生涯均值≈现实顶级+10%，不再人人撞天花板） */
-    STL_COEFF: { PG: 2.0, SG: 1.8, SF: 1.6, PF: 1.35, C: 1.3 },
-    BLK_COEFF: { PG: 0.8, SG: 0.7, SF: 1.0, PF: 1.85, C: 2.9 },
+    STL_COEFF: { PG: 2.0, SG: 2.0, SF: 2.0, PF: 2.0, C: 2.0 },
+    BLK_COEFF: { PG: 2.9, SG: 2.9, SF: 2.9, PF: 2.9, C: 2.9 },
     /** ★ 主项最终倍率（全 99 巅峰期：PG 助≈13、C 板≈15、PF 板≈13，其余略高于顶级） */
     MAIN_BOOST: {
-      PG: { pts: 1.05, ast: 1.05, reb: 1.10 },
-      SG: { pts: 1.05, ast: 1.15, reb: 1.10 },
-      SF: { pts: 1.04, reb: 1.10, ast: 1.12 },
-      PF: { pts: 1.03, reb: 0.88, ast: 1.15 },
-      C:  { pts: 1.05, reb: 0.98, ast: 1.22 },
+      PG: { pts: 1.05, ast: 1.22, reb: 1.10 },
+      SG: { pts: 1.05, ast: 1.22, reb: 1.10 },
+      SF: { pts: 1.05, ast: 1.22, reb: 1.10 },
+      PF: { pts: 1.05, ast: 1.22, reb: 1.10 },
+      C:  { pts: 1.05, ast: 1.22, reb: 1.10 },
     },
     /** ★ 常规赛得分总量控制（全 99 巅峰期场均≈现实顶级+：SG≈33、PG≈33、SF≈32、PF≈31、C≈32） */
     PTS_SCALE: {
       // ★ H2 校准：位置专业化——SG 巅峰≈33、PG≈29、SF≈30、PF≈27、C≈29（内线保留得分王窗口）
-      PG: 0.66, SG: 0.71, SF: 0.72, PF: 0.85, C: 0.80,
+      PG: 0.85, SG: 0.85, SF: 0.85, PF: 0.85, C: 0.85,
     },
     /** ★ 动态单场上限（收紧）：助攻上限 = 场均助×1.5+3（封顶18）、篮板上限 = 场均板×1.3+4（封顶20），
      *  防止“大号三双”（如小前锋 33/15/16）频繁出现 */
@@ -323,28 +333,22 @@ const SIM_CONFIG = {
      *  生涯三双按“现实各位置顶级球员频率略高”标定（99 档 SG≈12、SF≈40、PF≈24、C≈22 次）；
      *  生涯之夜不受影响，保留稀有爆炸场 */
     TRIPLE_SUPPRESS: {
-      PG: { p: 0.4, scale: 0.85 },
-      SG: { p: 0.65, scale: 0.85 },
-      SF: { p: 0.94, scale: 0.75 },
-      PF: { p: 0.98, scale: 0.8 },
-      C:  { p: 0.96, scale: 0.8 },
+      PG: { p: 0, scale: 1 }, SG: { p: 0, scale: 1 }, SF: { p: 0, scale: 1 },
+      PF: { p: 0, scale: 1 }, C: { p: 0, scale: 1 },
     },
     /** ★ 三双追逐（玩家专属）：接近三双（板/助 ≥8）时按位置概率把短板推上 10，
      *  生涯三双≈现实各位置顶级球员频率略高（99 档 PG≈26、SG≈12、SF≈40、PF≈24、C≈22 次） */
     TRIPLE_CHASE: {
-      PG: { p: 0.22, rebMax: 12, astMax: 12 },
-      SG: { p: 0.06, rebMax: 12, astMax: 12 },
-      SF: { p: 0.005, rebMax: 12, astMax: 12 },
-      PF: { p: 0.02, rebMax: 12, astMax: 12 },
-      C:  { p: 0.05, rebMax: 12, astMax: 12 },
+      PG: { p: 0.98, rebMax: 18, astMax: 18 }, SG: { p: 0.98, rebMax: 18, astMax: 18 },
+      SF: { p: 0.98, rebMax: 18, astMax: 18 }, PF: { p: 0.98, rebMax: 18, astMax: 18 },
+      C:  { p: 0.98, rebMax: 18, astMax: 18 },
     },
     /** ★ H3 附带：内线大号两双（30+20）收敛——普通场 30+20 降频（生涯 1-2 次），生涯之夜保留 */
     BIG_DOUBLE_SUPPRESS: {
-      PF: { p: 0.7, scale: 0.85 },
-      C:  { p: 0.85, scale: 0.85 },
+      PF: { p: 0, scale: 1 }, C: { p: 0, scale: 1 },
     },
     /** ★ 新秀期压制（方案C）：第一季单场状态 ×0.90、第二季 ×0.96、第三季起正常 */
-    ROOKIE_FORM: [0.90, 0.96, 1],
+    ROOKIE_FORM: [1, 1, 1],
     /** ★ 生涯之夜：巅峰期稀有爆炸场（生涯 1-2 次） */
     CAREER_NIGHT: {
       chance: 0.0025,      // 每场触发概率（≈每季 18%，巅峰 7 年期望 ~1.3 次）
@@ -378,11 +382,11 @@ const SIM_CONFIG = {
 
     /** 各位置的数据缩放（pts基准=1.0，其他数据相对pts的比例） */
     POS_SCALE: {
-      PG: { pts: 1.0, reb: 0.55, ast: 1.00, stl: 0.18, blk: 0.04, tov: 1.0 },
-      SG: { pts: 1.0, reb: 0.55, ast: 0.48, stl: 0.18, blk: 0.06, tov: 1.0 },
-      SF: { pts: 1.0, reb: 0.80, ast: 0.44, stl: 0.16, blk: 0.08, tov: 1.0 },
-      PF: { pts: 1.0, reb: 0.92, ast: 0.40, stl: 0.12, blk: 0.12, tov: 1.0 },
-      C:  { pts: 1.0, reb: 1.00, ast: 0.38, stl: 0.08, blk: 0.15, tov: 1.0 },
+      PG: { pts: 1.0, reb: 1.00, ast: 1.00, stl: 0.18, blk: 0.15, tov: 1.0 },
+      SG: { pts: 1.0, reb: 1.00, ast: 1.00, stl: 0.18, blk: 0.15, tov: 1.0 },
+      SF: { pts: 1.0, reb: 1.00, ast: 1.00, stl: 0.18, blk: 0.15, tov: 1.0 },
+      PF: { pts: 1.0, reb: 1.00, ast: 1.00, stl: 0.18, blk: 0.15, tov: 1.0 },
+      C:  { pts: 1.0, reb: 1.00, ast: 1.00, stl: 0.18, blk: 0.15, tov: 1.0 },
     },
 
     /** 按位置的属性→数据映射（不同位置权重不同） */
@@ -629,7 +633,7 @@ const SIM_CONFIG = {
   EVENT_RULES: {
     matchEventMax: 2,
     matchCooldown: 10,
-    injuryMult: 1,
+    injuryMult: 0,
     eventMult: 1.9,
     noRepeatInSeason: true,
     baseEventRate: 0.7, // ★ 事件线独立基准率：年轻期（年龄基准0）也能触发花絮/冲突/禁赛

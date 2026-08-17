@@ -4640,7 +4640,9 @@ const STAGED_BRANCH_EVENTS = [
           addProfileDelta('controversy', 1);
           try {
             var ev = STATE.season.events;
-            if (ev) {
+            var immune = typeof isOmniPlayerEnabled === 'function' && isOmniPlayerEnabled()
+              && SIM_CONFIG.OMNI_PLAYER && SIM_CONFIG.OMNI_PLAYER.INJURY_IMMUNE;
+            if (ev && !immune) {
               var injDays = 3 + Math.floor(Math.random() * 5);
               var injGames = Math.max(1, Math.ceil(injDays / 2.1));
               ev.injuryGamesLeft += injGames;
@@ -4649,7 +4651,7 @@ const STAGED_BRANCH_EVENTS = [
               if (ev.storyTimeline) ev.storyTimeline.push({ gameNum: STATE.season.games.length, title: '更衣室冲突', desc: '被打伤缺阵 ' + injGames + ' 场', emoji: '💥' });
             }
           } catch(e) {}
-          return '你在对抗赛里把替补打了个透——连续三球顶着人硬上，替补中锋终于忍不住推了你一把，两人扭打在一起。教练冲过来把你们分开，你的眼角挂了彩。<br><br>效果：教练信任-1；更衣室信任-2；争议+1；轻伤缺阵数场。';
+          return '你在对抗赛里把替补打了个透——连续三球顶着人硬上，替补中锋终于忍不住推了你一把，两人扭打在一起。教练冲过来把你们分开，但你的身体检查无碍。<br><br>效果：教练信任-1；更衣室信任-2；争议+1；不会因伤缺阵。';
         }
         addProfileDelta('lockerRoomTrust', 1);
         addSeasonMod('teamChemistry', 1, -10, 10);

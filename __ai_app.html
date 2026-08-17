@@ -1485,7 +1485,7 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--text);min-hei
       <div class="hero-headline">
         打造我的传奇球星
       </div>
-      <div class="hero-desc">从现役球员中夺取属性，打造属于我的球星</div>
+      <div class="hero-desc">全位置优点合一 · 全属性永久 99 · 伤病免疫</div>
     </div>
 
     <!-- Feature Cards -->
@@ -2354,6 +2354,7 @@ function updateSeasonBadge(activeId) {
 }
 
 function showScreen(id) {
+  enforceOmniPlayer();
   $$('.screen').forEach(s => s.classList.remove('active'));
   const el = document.getElementById(id);
   if (el) el.classList.add('active');
@@ -2402,6 +2403,36 @@ const ATTR_CN = SIM_CONFIG.ATTR_CN;
 ATTR_CN.HAN = '护球';
 const ATTR_DESC = SIM_CONFIG.ATTR_DESC;
 const GRADE = SIM_CONFIG.GRADE;
+
+function isOmniPlayerEnabled() {
+  return !!(SIM_CONFIG.OMNI_PLAYER && SIM_CONFIG.OMNI_PLAYER.ENABLED);
+}
+
+/** 全能试玩版的单一真源：所有入口、读档和比赛前都会回写永久 99 与伤病免疫。 */
+function enforceOmniPlayer() {
+  if (!isOmniPlayerEnabled() || !STATE || !STATE.position) return;
+  var value = parseInt(SIM_CONFIG.OMNI_PLAYER.FORCE_ATTR, 10) || 99;
+  STATE.attrs = STATE.attrs || {};
+  STATE.attrSlots = STATE.attrSlots || {};
+  ATTR_KEYS.forEach(function(k) {
+    STATE.attrs[k] = value;
+    STATE.attrSlots[k] = { player: '全位置优点合集', team: 'OMNI', value: value, raw: value, penalty: 1 };
+  });
+  STATE.lockedCount = ATTR_KEYS.length;
+  STATE.finalOVR = value;
+  STATE.finalPosition = STATE.position;
+  STATE.posPenalty = false;
+  if (SIM_CONFIG.OMNI_PLAYER.INJURY_IMMUNE && STATE.season && STATE.season.events) {
+    STATE.season.events.injuryGamesLeft = 0;
+    STATE.season.events.injuryReason = '';
+    STATE.season.events.injury = null;
+    STATE.season.events.injuryRiskBonus = -99;
+    STATE.season.events.majorInjuryThisSeason = false;
+  }
+  if (SIM_CONFIG.OMNI_PLAYER.INJURY_IMMUNE && STATE.career && STATE.career.nextSeasonMods) {
+    STATE.career.nextSeasonMods.injuryRiskBonus = -99;
+  }
+}
 
 function attrCN(key) { return ATTR_CN[key] || key; }
 function attrDesc(key) { return ATTR_DESC[key] || ''; }
@@ -2769,7 +2800,7 @@ function initGame() {
 // ==================== 玩法说明弹窗 ====================
 var _helpPage = 0;
 var _helpPages = [
-  { title: '建球员', content: '选择我的位置后进入抽签选队，随机抽取球队后从该队球员列表中选一人，点击左侧属性槽锁定一项属性。锁定后自动进入下一轮，可继续抽新球队选人锁属性。更换球员可无限刷新（当前球队球员展示完后自动从头循环）。跨位置选人会触发属性衰减，集满十三项属性后自动揭晓总评、模板风格和相似球员。' },
+  { title: '建球员', content: '编辑昵称并选择名义位置后，系统会直接创建全能球员：十三项属性永久保持 99，同时拥有所有位置的数据优势并免疫伤病，无需再逐个选择球员夺取属性。' },
   { title: '赛季', content: '抽签决定我的生涯球队后进入赛季。系统根据我与队内同位置球员的总评比较判定首发或替补。开赛后一键模拟完整常规赛，赛季结束后可随时查看我的数据与场均表现。' },
   { title: '季后赛', content: (typeof isPlayInEraEnabled === 'function' && !isPlayInEraEnabled()) ? '常规赛结束后前八名进入季后赛。季后赛每轮七场四胜，我的系列赛会一场一场模拟，每场生成简报。一路赢下去直到总冠军。' : '常规赛结束后根据排名决定季后赛或附加赛资格。附加赛在七到十名之间进行，逐场淘汰。季后赛每轮七场四胜，我的系列赛会一场一场模拟，每场生成简报。点击简报可展开查看详细比分、我的数据和全队数据。一路赢下去直到总冠军。' },
   { title: '海报分享', content: '生涯结束后生成生涯传记与退役特刊，将整个职业生涯整理为可存档的终章图文。' },
@@ -2837,7 +2868,7 @@ function renderModeSelect() {
       tag: 'Current',
       tagClass: 'gold',
       title: '生涯模式',
-      sub: '从现役球员中夺取属性，组建我的球员',
+      sub: '全位置优点合一 · 全属性永久 99 · 伤病免疫',
       btnLabel: '🎮 进入游戏',
       mode: 'current',
     },
@@ -3009,6 +3040,11 @@ function confirmPosition() {
   STATE.posPenaltyLocked = true; // ★ 确认位置后，衰减开关不可修改
   STATE.selectedPlayer = null;
   STATE.currentTeam = null;
+  if (isOmniPlayerEnabled() && SIM_CONFIG.OMNI_PLAYER.SKIP_PLAYER_PICKING) {
+    enforceOmniPlayer();
+    revealPlayer();
+    return;
+  }
   showScreen('screen-build');
   renderBuildUI();
   renderTeamPicker();
@@ -3773,6 +3809,7 @@ function classifyPlayerStyle(attrs, pos) {
 
 // ==================== 4. 揭幕 ====================
 function revealPlayer() {
+  enforceOmniPlayer();
   STATE.finalOVR = calcOVR(STATE.attrs, STATE.position);
   STATE.finalPosition = STATE.position;
   
@@ -3836,6 +3873,8 @@ function revealPlayer() {
          <div class="rv-item" style="animation-delay:0.2s"><div class="big-cname">${getHupuDisplayName()}</div></div>
         <div class="rv-ovr" style="animation-delay:0.3s"><div class="big-ovr">${STATE.finalOVR}</div></div>
         <div class="rv-item" style="animation-delay:0.4s"><div class="big-pos">${SIM_CONFIG.POSITIONS[STATE.position]}</div></div>
+        <div class="rv-item" style="animation-delay:0.45s;font-size:12px;color:var(--orange);font-weight:800;margin-top:8px;">全位置优点 · 全属性永久 99 · 伤病免疫</div>
+        <div class="rv-item" style="animation-delay:0.5s;font-size:11px;color:var(--text-dim);margin-top:4px;line-height:1.7;">98% 爆发 · 约 100分/20板/20助<br>单场上限 200分/50板/50助</div>
       </div>
     </div>
     <div class="reveal-stats">${statsHtmlWithDelay}</div>
@@ -4824,6 +4863,7 @@ function getConferenceSorted(conf) {
 
 // ==================== 6. 赛季模拟（新引擎）====================
 function startSeason() {
+  enforceOmniPlayer();
   // ★ 防御：球队/赛程未就绪时回主页提示，避免进入“一场比赛都没有”的空赛季
   const _schedSrc = (STATE && STATE._eraSchedule) || NBA2K_SCHEDULE;
   if (!STATE.careerTeam || !_schedSrc || !_schedSrc[STATE.careerTeam]) {
@@ -5091,6 +5131,8 @@ function quickSimAllGames() {
         var runPlayedThroughRegularGame = function(severity) {
           ev.injuryGamesLeft = Math.max(0, (ev.injuryGamesLeft || 0) - 1);
           var hurtResult = simulateGameNew(STATE.careerTeam, g.opponent, 0, getInjuryPlayWinMultiplier(severity));
+          var hurtStats = scaleHurtStats(generatePlayerStatsNew(buildHurtAttrs(STATE.attrs, severity), hurtResult, false), severity);
+          reconcileUserStatsWithGameResult(hurtResult, hurtStats, STATE.careerTeam, g.opponent);
           g.simulated = true;
           g.result = hurtResult;
           if (hurtResult.won) STATE.season.wins++; else STATE.season.losses++;
@@ -5099,7 +5141,6 @@ function quickSimAllGames() {
           var oppH = STATE.season.standings[g.opponent];
           if (oppH) { if (hurtResult.won) oppH.losses++; else oppH.wins++; updateStreak(g.opponent, !hurtResult.won); }
           updateStreak(STATE.careerTeam, hurtResult.won);
-          var hurtStats = scaleHurtStats(generatePlayerStatsNew(buildHurtAttrs(STATE.attrs, severity), hurtResult, false), severity);
           var psH = STATE.season.playerStats;
           psH.pts += hurtStats.pts; psH.reb += hurtStats.reb; psH.ast += hurtStats.ast;
           psH.stl += hurtStats.stl; psH.blk += hurtStats.blk; psH.tov += hurtStats.tov;
@@ -5157,6 +5198,8 @@ function quickSimAllGames() {
         try { showClutchEventModal(result, function() { setTimeout(simNextWithDelay, 120); }, "regular", null, null, null, "第 " + (gi + 1) + " 场 · 对阵 " + getTeamName(g.opponent)); } catch(e) { STATE._clutchResumeGame = null; }
         return;
       }
+      var stats = generatePlayerStatsNew(STATE.attrs, result, false);
+      reconcileUserStatsWithGameResult(result, stats, STATE.careerTeam, g.opponent);
       g.simulated = true;
       g.result = result;
       g.scoreA = result.scoreA;
@@ -5171,7 +5214,6 @@ function quickSimAllGames() {
       if (oppS) { if (result.won) oppS.losses++; else oppS.wins++; updateStreak(g.opponent, !result.won); }
       updateStreak(STATE.careerTeam, result.won);
 
-      var stats = generatePlayerStatsNew(STATE.attrs, result, false);
       accumulateGameStats(stats);
 
       STATE.season.games.push({ result: result, stats: stats, game: g });
@@ -7359,6 +7401,80 @@ function generateBoxScore(teamA, teamB, totalA, totalB) {
   };
 }
 
+/**
+ * 把玩家单场数据写回球队比分。
+ * 玩家爆发后，球队总分 = 至少“玩家得分 + 25~50 分队友得分”，并同步胜负、节分与技术统计。
+ */
+function reconcileUserStatsWithGameResult(result, stats, teamA, teamB) {
+  if (!result || !stats || !teamA || !teamB || !STATE || !STATE.careerTeam) return result;
+  var userTeam = STATE.careerTeam;
+  var userIsA = userTeam === teamA;
+  if (!userIsA && userTeam !== teamB) return result;
+
+  var omniCfg = (SIM_CONFIG && SIM_CONFIG.OMNI_PLAYER) || {};
+  var teammateCfg = omniCfg.TEAMMATE_POINTS || { min: 25, max: 50 };
+  var teammateMin = Math.max(0, parseInt(teammateCfg.min, 10) || 25);
+  var teammateMax = Math.max(teammateMin, parseInt(teammateCfg.max, 10) || 50);
+  var teammatePts = teammateMin + Math.floor(Math.random() * (teammateMax - teammateMin + 1));
+  var originalUserScore = userIsA ? (result.scoreA || 0) : (result.scoreB || 0);
+  var userTotal = Math.max(originalUserScore, (parseInt(stats.pts, 10) || 0) + teammatePts);
+
+  if (userIsA) result.scoreA = userTotal;
+  else result.scoreB = userTotal;
+  result.scoreA = Math.max(1, Math.round(result.scoreA || 0));
+  result.scoreB = Math.max(1, Math.round(result.scoreB || 0));
+
+  // 平局按原本预定胜方加 1 分，然后以最终比分重新判定胜负。
+  if (result.scoreA === result.scoreB) {
+    if (result.won) result.scoreA++;
+    else result.scoreB++;
+  }
+  result.won = result.scoreA > result.scoreB;
+
+  function rescaleQuarters(source, target) {
+    var src = source && source.length ? source.slice(0, 4) : [1, 1, 1, 1];
+    while (src.length < 4) src.push(1);
+    var sum = src.reduce(function(a, b) { return a + Math.max(1, Number(b) || 1); }, 0);
+    var out = src.map(function(v) { return Math.max(1, Math.floor(target * Math.max(1, Number(v) || 1) / sum)); });
+    var diff = target - out.reduce(function(a, b) { return a + b; }, 0);
+    for (var i = 0; diff > 0; i = (i + 1) % 4) { out[i]++; diff--; }
+    for (var j = 3; diff < 0; j = (j + 3) % 4) {
+      if (out[j] > 1) { out[j]--; diff++; }
+    }
+    return out;
+  }
+  result.qScoresA = rescaleQuarters(result.qScoresA, result.scoreA);
+  result.qScoresB = rescaleQuarters(result.qScoresB, result.scoreB);
+  result.ot = 0;
+  if (result.keyEvents && result.keyEvents.length) {
+    result.keyEvents = result.keyEvents.filter(function(x) { return String(x).indexOf('加时赛') < 0; });
+  }
+
+  // 重新生成全队技术统计，再用玩家真实数据替换玩家行，并让队友得分之和等于剩余球队得分。
+  result.boxScore = generateBoxScore(teamA, teamB, result.scoreA, result.scoreB);
+  var userLines = result.boxScore && result.boxScore[userTeam];
+  if (userLines && userLines.length) {
+    var userIdx = userLines.findIndex(function(line) { return !!line.isUser; });
+    if (userIdx < 0) userIdx = 0;
+    var others = userLines.filter(function(_, idx) { return idx !== userIdx; });
+    var remaining = Math.max(0, userTotal - (parseInt(stats.pts, 10) || 0));
+    var weightSum = others.reduce(function(sum, line) { return sum + Math.max(1, line.pts || 0); }, 0) || 1;
+    var allocated = 0;
+    others.forEach(function(line, idx) {
+      var pts = idx === others.length - 1 ? (remaining - allocated) : Math.floor(remaining * Math.max(1, line.pts || 0) / weightSum);
+      line.pts = Math.max(0, pts);
+      allocated += line.pts;
+    });
+    var userLine = userLines[userIdx];
+    userLine.name = getHupuDisplayName();
+    userLine.isUser = true;
+    ['pts','reb','ast','stl','blk','tov','fgm','fga','mins'].forEach(function(k) {
+      if (stats[k] != null) userLine[k] = stats[k];
+    });
+  }
+  return result;
+}
+
 /** 属性→效率系数：递减曲线
  *  低属性几乎没用，高属性才有显著收益
  *  35→0.18  50→0.39  65→0.57  75→0.69  85→0.82  95→0.94  99→1.00
@@ -7547,6 +7663,8 @@ function syncScoreComponents(pts, fgm, fga, threeM, threeA, ftm, fta) {
 
 /** 生成你的球员数据 — 由单项属性决定，不是总评 */
 function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
+  enforceOmniPlayer();
+  attrs = STATE.attrs;
   const cfg = SIM_CONFIG.PLAYER_STATS;
   const pos = STATE.position || 'PG';
   const posScale = cfg.POS_SCALE[pos] || cfg.POS_SCALE.PG;
@@ -7660,9 +7778,13 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
     } catch(e) {}
   }
   // ★ 单场状态分布（连续分档，最佳数据自然分布；季后赛收敛）
-  var _dist = _careerNight
-    ? [{ p: 1, min: 1.85 * _cnBoostMul, max: 2.2 * _cnBoostMul }]
-    : (isPlayoff ? (SIM_CONFIG.PLAYER_STATS.PLAYOFF_DIST || []) : (SIM_CONFIG.PLAYER_STATS.STATE_DIST || []));
+  // 全能试玩版把 HOT_STREAK_CHANCE 接入实际单场表现；原项目该字段只有配置、未被统计生成器读取。
+  var _omniHot = isOmniPlayerEnabled()
+    && Math.random() < ((SIM_CONFIG.EVENTS && SIM_CONFIG.EVENTS.HOT_STREAK_CHANCE) || 0);
+  var _dist;
+  if (_careerNight) _dist = [{ p: 1, min: 1.85 * _cnBoostMul, max: 2.2 * _cnBoostMul }];
+  else if (_omniHot) _dist = [{ p: 1, min: 1.45, max: 1.65 }];
+  else _dist = isPlayoff ? (SIM_CONFIG.PLAYER_STATS.PLAYOFF_DIST || []) : (SIM_CONFIG.PLAYER_STATS.STATE_DIST || []);
   var _r1 = Math.random(), _cum = 0, _gameBoost = 1, _tier = 0;
   for (var _di = 0; _di < _dist.length; _di++) {
     _cum += _dist[_di].p;
@@ -7681,7 +7803,12 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
   // ★ 出手数 = 球队投篮 × 使用率 × (保底+严格天赋) × 时间
   // ★ 模块三：波动收窄到 ±40%（0.6~1.4），高属性稳定兑现
   let fga = Math.round(teamFGA * scaledUsage * seasonUsageBias * seasonForm * (0.1 + offFactor * 0.9) * minsFactor * energyFactor * peakFactor * _gameBoost * (0.6 + Math.random() * 0.8));
-  const maxFga = Math.round((1 + offFactor * 24) * Math.max(0.7, Math.min(1.5, usageScale)));
+  var _omniMode = isOmniPlayerEnabled();
+  var _omniCfg = SIM_CONFIG.OMNI_PLAYER || {};
+  var _omniCaps = _omniCfg.SINGLE_GAME_CAPS || { pts: 200, reb: 50, ast: 50, fga: 82 };
+  const maxFga = _omniMode
+    ? (_omniCaps.fga || 82)
+    : Math.round((1 + offFactor * 24) * Math.max(0.7, Math.min(1.5, usageScale)));
   fga = Math.max(2, Math.min(maxFga, fga));
   // ★ 命中率修复：主项/PTS_SCALE/媒体压力/赛季档/得分王冲刺等得分倍率统一改为“出手量缩放”，
   //  命中率保持真实（不再事后压缩命中数导致 FG%/3P%/FT% 失真）
@@ -7700,6 +7827,11 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
   fga = Math.max(2, Math.min(maxFga, Math.round(fga * _volScale)));
   // ★ 年代化：低分时代玩家得分保底（不低于当年得分王 x1.03）
   if (_ptsFloor !== 1) fga = Math.max(2, Math.min(maxFga, Math.round(fga * _ptsFloor)));
+  // 全能爆发场约 36-40 次出手；近满命中率下自然落在约 100 分。
+  if (_omniMode && _omniHot && !_careerNight) {
+    var _hotFga = _omniCfg.HOT_GAME_FGA || { min: 36, max: 40 };
+    fga = Math.max(2, Math.min(maxFga, _hotFga.min + Math.floor(Math.random() * (_hotFga.max - _hotFga.min + 1))));
+  }
   
   // 投篮分布 — 按属性动态调整 (Experimental)
   const baseDist = SIM_CONFIG.SHOT_DIST[pos] || SIM_CONFIG.SHOT_DIST.PG;
@@ -7720,21 +7852,26 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
   
   // ★ 命中率由对应属性决定
   // 三分只看threePT，中投只看MID，终结看FIN+DNK平均
-  const threePct = Math.min(0.70, calcShotPct('threePT', attrs.threePT || 50, totalScore) * _shotBoost);
-  const midPct = Math.min(0.70, calcShotPct('MID', attrs.MID || 50, totalScore) * _shotBoost);
+  const threePct = _omniMode ? (_omniCfg.SHOOTING_PCT || 0.995) : Math.min(0.70, calcShotPct('threePT', attrs.threePT || 50, totalScore) * _shotBoost);
+  const midPct = _omniMode ? (_omniCfg.SHOOTING_PCT || 0.995) : Math.min(0.70, calcShotPct('MID', attrs.MID || 50, totalScore) * _shotBoost);
   const finAvg = ((attrs.FIN||50) + (attrs.DNK||50)) / 2;
-  const finPct = Math.min(0.80, calcShotPct('FIN', finAvg, totalScore) * _shotBoost);
+  const finPct = _omniMode ? (_omniCfg.SHOOTING_PCT || 0.995) : Math.min(0.80, calcShotPct('FIN', finAvg, totalScore) * _shotBoost);
   
-  const threeM = Math.round(Math.max(0, threeA * threePct));
-  const midM = Math.round(Math.max(0, midA * midPct));
-  const finM = Math.round(Math.max(0, finA * finPct));
+  function _rollMakes(attempts, pct) {
+    var made = 0;
+    for (var _si = 0; _si < attempts; _si++) if (Math.random() < pct) made++;
+    return made;
+  }
+  const threeM = _omniMode ? _rollMakes(threeA, threePct) : Math.round(Math.max(0, threeA * threePct));
+  const midM = _omniMode ? _rollMakes(midA, midPct) : Math.round(Math.max(0, midA * midPct));
+  const finM = _omniMode ? _rollMakes(finA, finPct) : Math.round(Math.max(0, finA * finPct));
   const fgm = threeM + midM + finM;
   
   // ★ 罚球由FIN和CLU决定
   const ftRate = Math.min(0.30, 0.10 + (attrs.FIN || 50) / 500);
   const fta = Math.round(fga * ftRate * (0.6 + Math.random() * 0.8));
   // ★ 罚球随 CLU/OVR：CLU70 ≈70%、CLU85 ≈85%、CLU99/OVR99 ≈98%（不超 100%）
-  const ftPct = Math.min(0.98, ((attrs.CLU || 50) / 99) * 0.98 + ((parseInt(STATE.finalOVR) || 75) - 90) * 0.0008);
+  const ftPct = _omniMode ? (_omniCfg.SHOOTING_PCT || 0.995) : Math.min(0.98, ((attrs.CLU || 50) / 99) * 0.98 + ((parseInt(STATE.finalOVR) || 75) - 90) * 0.0008);
   // ★ 每场按命中率概率可能罚丢 1 球（赛季均值≈命中率，避免四舍五入出现 100%）
   let ftm = 0;
   for (var _fi2 = 0; _fi2 < fta; _fi2++) { if (Math.random() < ftPct) ftm++; }
@@ -7802,13 +7939,24 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
     stl = Math.round(stl * _eraAdj.stlAdj);
     blk = Math.round(blk * _eraAdj.blkAdj);
   }
+  if (_omniMode && _omniHot && !_careerNight) {
+    var _hotReb = _omniCfg.HOT_GAME_REB || { min: 18, max: 22 };
+    var _hotAst = _omniCfg.HOT_GAME_AST || { min: 18, max: 22 };
+    reb = _hotReb.min + Math.floor(Math.random() * (_hotReb.max - _hotReb.min + 1));
+    ast = _hotAst.min + Math.floor(Math.random() * (_hotAst.max - _hotAst.min + 1));
+  }
   // ★ 单场硬上限（普通场 55/24/18；生涯之夜专属上限 75/28/24；杜绝 81分/40板/30助/20断/20帽）
   // ★ 生涯之夜按 OVR 分级取上限（95+ 全量 / 90-94 打折）
   var _cn2 = _careerNight && (_cnTierCaps || SIM_CONFIG.PLAYER_STATS.CAREER_NIGHT);
   var _explCfg = _seasonTier.explosive ? (SIM_CONFIG.PLAYER_STATS.SEASON_TIER && SIM_CONFIG.PLAYER_STATS.SEASON_TIER.explosive) : null;
-  pts = Math.min(_careerNight ? (_cn2.ptsCap || 75) : (_explCfg ? (_explCfg.ptsCap || 64) : 55), pts);
+  pts = _omniMode
+    ? Math.min(_omniCaps.pts || 200, pts)
+    : Math.min(_careerNight ? (_cn2.ptsCap || 75) : (_explCfg ? (_explCfg.ptsCap || 64) : 55), pts);
   // ★ 动态上限（方案A）：助攻/篮板上限随当季场均浮动，避免人人顶格“18 助/24 板”
-  if (_careerNight) {
+  if (_omniMode) {
+    reb = Math.min(_omniCaps.reb || 50, reb);
+    ast = Math.min(_omniCaps.ast || 50, ast);
+  } else if (_careerNight) {
     reb = Math.min(_cn2.rebCap || 28, reb);
     ast = Math.min(_cn2.astCap || 24, ast);
   } else if (_explCfg) {
@@ -7826,12 +7974,12 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
     reb = Math.min(_rebCap, reb);
   }
   // ★ 大号三双抑制：普通场篮板与助攻同时上双时，封顶 12（防止 33/15/16 这类离谱三双；生涯之夜保留爆炸）
-  if (!_careerNight && reb >= 10 && ast >= 10) {
+  if (!_omniMode && !_careerNight && reb >= 10 && ast >= 10) {
     if (reb > 12) reb = 12;
     if (ast > 12) ast = 12;
   }
   // ★ 三双抑制（非主职维度）：SF/PF/C 普通场出现三双苗头时按概率收敛助攻，生涯三双 ≈ 现实顶级 1.5-2 倍
-  if (!_careerNight && reb >= 10 && ast >= 10) {
+  if (!_omniMode && !_careerNight && reb >= 10 && ast >= 10) {
     var _tsp = SIM_CONFIG.PLAYER_STATS && SIM_CONFIG.PLAYER_STATS.TRIPLE_SUPPRESS;
     var _tse = _tsp && _tsp[pos];
     if (_tse && Math.random() < (_tse.p || 0)) {
@@ -8686,6 +8834,20 @@ function simPlayInGame(gameId) {
     if (aWins && scoreA <= scoreB) scoreA = scoreB + 1 + Math.floor(Math.random() * 4);
     if (!aWins && scoreB <= scoreA) scoreB = scoreA + 1 + Math.floor(Math.random() * 4);
   }
+
+  // 玩家参加附加赛时也先生成个人数据，再据此同步球队比分与最终胜负。
+  var _gsU = null;
+  const myTeam = STATE.careerTeam;
+  if (myTeam === teamA || myTeam === teamB) {
+    try {
+      if (!gr) gr = { won: aWins, scoreA: scoreA, scoreB: scoreB, qScoresA: [], qScoresB: [], keyEvents: [] };
+      _gsU = generatePlayerStatsNew(STATE.attrs, gr, false);
+      reconcileUserStatsWithGameResult(gr, _gsU, teamA, teamB);
+      aWins = !!gr.won;
+      scoreA = gr.scoreA;
+      scoreB = gr.scoreB;
+    } catch(e) { _gsU = null; }
+  }
   
   const winner = aWins ? teamA : teamB;
   const loser = aWins ? teamB : teamA;
@@ -8701,14 +8863,8 @@ function simPlayInGame(gameId) {
   pi[resultKey] = result;
   
   // 检测是否涉及玩家
-  const myTeam = STATE.careerTeam;
   // ★ 附加赛卡片只显示比分与玩家表现：玩家参与的比赛生成个人单场数据
-  if (myTeam === teamA || myTeam === teamB) {
-    try {
-      var _gsU = generatePlayerStatsNew(STATE.attrs, { scoreA: scoreA, scoreB: scoreB }, false);
-      result.userStats = { pts: _gsU.pts, reb: _gsU.reb, ast: _gsU.ast, stl: _gsU.stl, blk: _gsU.blk, tov: _gsU.tov };
-    } catch(e) { result.userStats = null; }
-  }
+  if (_gsU) result.userStats = { pts: _gsU.pts, reb: _gsU.reb, ast: _gsU.ast, stl: _gsU.stl, blk: _gsU.blk, tov: _gsU.tov };
   if (winner === myTeam) {
     if (gameId === 'A') {
       pi.playoffSeed = 7;
@@ -8852,10 +9008,11 @@ function autoSimConferenceRound(confBracket, r) {
       const sGames = [];
       // ★ 首轮根据种子排名计算 seedBonus
       let sb = 0;
+      let gapSeed = 0;
       if (r === 0) {
         const seedIdxA = bracketOrder[idx * 2];
         const seedIdxB = bracketOrder[idx * 2 + 1];
-        const gapSeed = Math.abs(seedIdxA - seedIdxB);
+        gapSeed = Math.abs(seedIdxA - seedIdxB);
         sb = getSeedBonusFactor() * gapSeed;
         sb = seedIdxA < seedIdxB ? sb : -sb;
       }
@@ -8988,9 +9145,64 @@ function renderPlayoffs() {
   renderPlayoffBracketUI();
 }
 
+/**
+ * 修复旧存档：分区决赛已经结束、但总决赛槽位因旧版异常没有生成时，
+ * 根据两个分区的冠军自动补齐总决赛对阵。
+ */
+function repairMissingFinalsMatchup() {
+  const bracket = STATE.season && STATE.season.playoffBracket;
+  if (!bracket || !bracket.rounds) return false;
+  const confFinal = bracket.rounds[2] && bracket.rounds[2][0];
+  if (!confFinal || !confFinal.winner) return false;
+
+  bracket.confChampion = bracket.confChampion || confFinal.winner;
+  if (!bracket.rounds[3]) bracket.rounds[3] = [null];
+  if (bracket.rounds[3][0]) return false;
+
+  const otherBracket = STATE.season.otherBracket;
+  try {
+    if (otherBracket && !otherBracket.confChampion) autoSimConferenceBracket(otherBracket);
+  } catch(e) {
+    try { console.warn('[Playoffs] 修复另一分区模拟失败，改用兜底模拟', e); } catch(_e) {}
+  }
+  bracket.otherConfChampion = (otherBracket && otherBracket.confChampion)
+    || bracket.otherConfChampion
+    || simOtherConference(bracket.conf === 'EAST' ? 'WEST' : 'EAST');
+  if (!bracket.otherConfChampion) return false;
+
+  const finalsEntry = {
+    high: { team: bracket.confChampion, seed: getSeedOf(bracket.teams, bracket.confChampion) },
+    low: {
+      team: bracket.otherConfChampion,
+      seed: otherBracket ? getSeedOf(otherBracket.teams, bracket.otherConfChampion) : '?'
+    },
+    winner: null,
+  };
+  bracket.rounds[3][0] = finalsEntry;
+  if (otherBracket) {
+    if (!otherBracket.rounds) otherBracket.rounds = [[], [], [], [null]];
+    if (!otherBracket.rounds[3]) otherBracket.rounds[3] = [null];
+    if (!otherBracket.rounds[3][0]) {
+      otherBracket.rounds[3][0] = {
+        high: { team: finalsEntry.high.team, seed: finalsEntry.high.seed },
+        low: { team: finalsEntry.low.team, seed: finalsEntry.low.seed },
+        winner: null,
+      };
+    }
+  }
+  bracket.currentRound = 3;
+  if (!STATE.season.playoffEliminated && bracket.confChampion === STATE.careerTeam
+    && (STATE.season._playoffRound == null || STATE.season._playoffRound <= 2)) {
+    STATE.season._playoffRound = 3;
+  }
+  try { autoSaveGame(); } catch(e) {}
+  return true;
+}
+
 function renderPlayoffBracketUI() {
   const bracket = STATE.season?.playoffBracket;
   if (!bracket) { renderPlayoffs(); return; }
+  repairMissingFinalsMatchup();
   
   const mySeed = STATE.season.playoffSeed || getConferenceSeed(STATE.careerTeam);
   const viewConf = STATE.season._viewConf || bracket.conf;
@@ -9436,10 +9648,11 @@ function simOnePlayoffGame(round, seriesIdx, teamA, teamB, isMySeries, gameNum, 
     var runPlayedThroughPlayoffGame = function(severity) {
       skipEv.injuryGamesLeft = Math.max(0, (skipEv.injuryGamesLeft || 0) - 1);
       var hurtResult = simulateGameNew(teamA, teamB, seedBonus, getInjuryPlayWinMultiplier(severity), isHome, winsA, winsB);
+      const hurtStats = scaleHurtStats(generatePlayerStatsNew(buildHurtAttrs(STATE.attrs, severity), hurtResult, true), severity);
+      reconcileUserStatsWithGameResult(hurtResult, hurtStats, teamA, teamB);
       const hurtWon = hurtResult.won;
       const hurtNewWinsA = winsA + (hurtWon ? 1 : 0);
       const hurtNewWinsB = winsB + (hurtWon ? 0 : 1);
-      const hurtStats = scaleHurtStats(generatePlayerStatsNew(buildHurtAttrs(STATE.attrs, severity), hurtResult, true), severity);
       userGameStats.push(hurtStats);
       const poH = STATE.season.playoffStats;
       poH.pts += hurtStats.pts; poH.reb += hurtStats.reb; poH.ast += hurtStats.ast;
@@ -9498,6 +9711,11 @@ function simOnePlayoffGame(round, seriesIdx, teamA, teamB, isMySeries, gameNum, 
     } catch(e) { STATE._clutchResumePO = null; }
     return;
   }
+  var stats = null;
+  if (isMySeries) {
+    stats = generatePlayerStatsNew(STATE.attrs, gameResult, true);
+    reconcileUserStatsWithGameResult(gameResult, stats, teamA, teamB);
+  }
   const finalA = gameResult.scoreA;
   const finalB = gameResult.scoreB;
   const won = gameResult.won;
@@ -9513,7 +9731,6 @@ function simOnePlayoffGame(round, seriesIdx, teamA, teamB, isMySeries, gameNum, 
   };
   
   if (isMySeries) {
-    const stats = generatePlayerStatsNew(STATE.attrs, gameResult, true);
     gameEntry.myStats = stats;
     userGameStats.push(stats);
     
@@ -9853,6 +10070,9 @@ function simPlayoffSeries(round, seriesIdx) {
         bracket.currentRound = 3;
       }
     }
+
+    // 每轮系列赛结束立即保存，避免刷新或版本更新时丢失季后赛进度。
+    try { autoSaveGame(); } catch(e) {}
     
     // 如果是用户的系列赛，直接刷新页面
     if (isMySeries) {
@@ -11306,6 +11526,10 @@ function clampAttrVal(v) {
 
 function addAttrDelta(key, delta) {
   if (!ATTR_KEYS.includes(key)) return;
+  if (isOmniPlayerEnabled()) {
+    enforceOmniPlayer();
+    return;
+  }
   STATE.attrs[key] = clampAttrVal((STATE.attrs[key] || 50) + delta);
   try { maybeNotifyAll99(); } catch(e) {}
 }
@@ -20685,6 +20909,7 @@ function manualLoadGame(slot) {
       try {
         Object.keys(STATE).forEach(function(k) { delete STATE[k]; });
         Object.assign(STATE, snap.state);
+        enforceOmniPlayer();
         if (STATE.season && STATE.season._processedDays && !(STATE.season._processedDays instanceof Set)) STATE.season._processedDays = new Set((Array.isArray(STATE.season._processedDays) ? STATE.season._processedDays : []).map(Number));
         // ★ 读档后清除挂起的关键时刻弹窗状态（防止旧会话残留导致卡死/错乱；保留 _clutchUsedIds 维持生涯去重）
         delete STATE._clutchResumeGame; delete STATE._clutchResumePO; delete STATE._clutchResumePI; delete STATE._clutchCtx;
