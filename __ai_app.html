@@ -9954,6 +9954,9 @@ function simPlayoffSeries(round, seriesIdx) {
         bracket.currentRound = 3;
       }
     }
+
+    // 每轮系列赛结束立即保存，避免刷新或版本更新时丢失季后赛进度。
+    try { autoSaveGame(); } catch(e) {}
     
     // 如果是用户的系列赛，直接刷新页面
     if (isMySeries) {
