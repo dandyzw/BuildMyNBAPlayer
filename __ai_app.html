@@ -8897,10 +8897,11 @@ function autoSimConferenceRound(confBracket, r) {
       const sGames = [];
       // ★ 首轮根据种子排名计算 seedBonus
       let sb = 0;
+      let gapSeed = 0;
       if (r === 0) {
         const seedIdxA = bracketOrder[idx * 2];
         const seedIdxB = bracketOrder[idx * 2 + 1];
-        const gapSeed = Math.abs(seedIdxA - seedIdxB);
+        gapSeed = Math.abs(seedIdxA - seedIdxB);
         sb = getSeedBonusFactor() * gapSeed;
         sb = seedIdxA < seedIdxB ? sb : -sb;
       }
@@ -9033,9 +9034,64 @@ function renderPlayoffs() {
   renderPlayoffBracketUI();
 }
 
+/**
+ * 修复旧存档：分区决赛已经结束、但总决赛槽位因旧版异常没有生成时，
+ * 根据两个分区的冠军自动补齐总决赛对阵。
+ */
+function repairMissingFinalsMatchup() {
+  const bracket = STATE.season && STATE.season.playoffBracket;
+  if (!bracket || !bracket.rounds) return false;
+  const confFinal = bracket.rounds[2] && bracket.rounds[2][0];
+  if (!confFinal || !confFinal.winner) return false;
+
+  bracket.confChampion = bracket.confChampion || confFinal.winner;
+  if (!bracket.rounds[3]) bracket.rounds[3] = [null];
+  if (bracket.rounds[3][0]) return false;
+
+  const otherBracket = STATE.season.otherBracket;
+  try {
+    if (otherBracket && !otherBracket.confChampion) autoSimConferenceBracket(otherBracket);
+  } catch(e) {
+    try { console.warn('[Playoffs] 修复另一分区模拟失败，改用兜底模拟', e); } catch(_e) {}
+  }
+  bracket.otherConfChampion = (otherBracket && otherBracket.confChampion)
+    || bracket.otherConfChampion
+    || simOtherConference(bracket.conf === 'EAST' ? 'WEST' : 'EAST');
+  if (!bracket.otherConfChampion) return false;
+
+  const finalsEntry = {
+    high: { team: bracket.confChampion, seed: getSeedOf(bracket.teams, bracket.confChampion) },
+    low: {
+      team: bracket.otherConfChampion,
+      seed: otherBracket ? getSeedOf(otherBracket.teams, bracket.otherConfChampion) : '?'
+    },
+    winner: null,
+  };
+  bracket.rounds[3][0] = finalsEntry;
+  if (otherBracket) {
+    if (!otherBracket.rounds) otherBracket.rounds = [[], [], [], [null]];
+    if (!otherBracket.rounds[3]) otherBracket.rounds[3] = [null];
+    if (!otherBracket.rounds[3][0]) {
+      otherBracket.rounds[3][0] = {
+        high: { team: finalsEntry.high.team, seed: finalsEntry.high.seed },
+        low: { team: finalsEntry.low.team, seed: finalsEntry.low.seed },
+        winner: null,
+      };
+    }
+  }
+  bracket.currentRound = 3;
+  if (!STATE.season.playoffEliminated && bracket.confChampion === STATE.careerTeam
+    && (STATE.season._playoffRound == null || STATE.season._playoffRound <= 2)) {
+    STATE.season._playoffRound = 3;
+  }
+  try { autoSaveGame(); } catch(e) {}
+  return true;
+}
+
 function renderPlayoffBracketUI() {
   const bracket = STATE.season?.playoffBracket;
   if (!bracket) { renderPlayoffs(); return; }
+  repairMissingFinalsMatchup();
   
   const mySeed = STATE.season.playoffSeed || getConferenceSeed(STATE.careerTeam);
   const viewConf = STATE.season._viewConf || bracket.conf;
