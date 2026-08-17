@@ -3874,6 +3874,7 @@ function revealPlayer() {
         <div class="rv-ovr" style="animation-delay:0.3s"><div class="big-ovr">${STATE.finalOVR}</div></div>
         <div class="rv-item" style="animation-delay:0.4s"><div class="big-pos">${SIM_CONFIG.POSITIONS[STATE.position]}</div></div>
         <div class="rv-item" style="animation-delay:0.45s;font-size:12px;color:var(--orange);font-weight:800;margin-top:8px;">全位置优点 · 全属性永久 99 · 伤病免疫</div>
+        <div class="rv-item" style="animation-delay:0.5s;font-size:11px;color:var(--text-dim);margin-top:4px;line-height:1.7;">98% 爆发 · 约 100分/20板/20助<br>单场上限 200分/50板/50助</div>
       </div>
     </div>
     <div class="reveal-stats">${statsHtmlWithDelay}</div>
@@ -7726,7 +7727,12 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
   // ★ 出手数 = 球队投篮 × 使用率 × (保底+严格天赋) × 时间
   // ★ 模块三：波动收窄到 ±40%（0.6~1.4），高属性稳定兑现
   let fga = Math.round(teamFGA * scaledUsage * seasonUsageBias * seasonForm * (0.1 + offFactor * 0.9) * minsFactor * energyFactor * peakFactor * _gameBoost * (0.6 + Math.random() * 0.8));
-  const maxFga = Math.round((1 + offFactor * 24) * Math.max(0.7, Math.min(1.5, usageScale)));
+  var _omniMode = isOmniPlayerEnabled();
+  var _omniCfg = SIM_CONFIG.OMNI_PLAYER || {};
+  var _omniCaps = _omniCfg.SINGLE_GAME_CAPS || { pts: 200, reb: 50, ast: 50, fga: 82 };
+  const maxFga = _omniMode
+    ? (_omniCaps.fga || 82)
+    : Math.round((1 + offFactor * 24) * Math.max(0.7, Math.min(1.5, usageScale)));
   fga = Math.max(2, Math.min(maxFga, fga));
   // ★ 命中率修复：主项/PTS_SCALE/媒体压力/赛季档/得分王冲刺等得分倍率统一改为“出手量缩放”，
   //  命中率保持真实（不再事后压缩命中数导致 FG%/3P%/FT% 失真）
@@ -7745,6 +7751,11 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
   fga = Math.max(2, Math.min(maxFga, Math.round(fga * _volScale)));
   // ★ 年代化：低分时代玩家得分保底（不低于当年得分王 x1.03）
   if (_ptsFloor !== 1) fga = Math.max(2, Math.min(maxFga, Math.round(fga * _ptsFloor)));
+  // 全能爆发场约 36-40 次出手；近满命中率下自然落在约 100 分。
+  if (_omniMode && _omniHot && !_careerNight) {
+    var _hotFga = _omniCfg.HOT_GAME_FGA || { min: 36, max: 40 };
+    fga = Math.max(2, Math.min(maxFga, _hotFga.min + Math.floor(Math.random() * (_hotFga.max - _hotFga.min + 1))));
+  }
   
   // 投篮分布 — 按属性动态调整 (Experimental)
   const baseDist = SIM_CONFIG.SHOT_DIST[pos] || SIM_CONFIG.SHOT_DIST.PG;
@@ -7765,21 +7776,26 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
   
   // ★ 命中率由对应属性决定
   // 三分只看threePT，中投只看MID，终结看FIN+DNK平均
-  const threePct = Math.min(0.70, calcShotPct('threePT', attrs.threePT || 50, totalScore) * _shotBoost);
-  const midPct = Math.min(0.70, calcShotPct('MID', attrs.MID || 50, totalScore) * _shotBoost);
+  const threePct = _omniMode ? (_omniCfg.SHOOTING_PCT || 0.995) : Math.min(0.70, calcShotPct('threePT', attrs.threePT || 50, totalScore) * _shotBoost);
+  const midPct = _omniMode ? (_omniCfg.SHOOTING_PCT || 0.995) : Math.min(0.70, calcShotPct('MID', attrs.MID || 50, totalScore) * _shotBoost);
   const finAvg = ((attrs.FIN||50) + (attrs.DNK||50)) / 2;
-  const finPct = Math.min(0.80, calcShotPct('FIN', finAvg, totalScore) * _shotBoost);
+  const finPct = _omniMode ? (_omniCfg.SHOOTING_PCT || 0.995) : Math.min(0.80, calcShotPct('FIN', finAvg, totalScore) * _shotBoost);
   
-  const threeM = Math.round(Math.max(0, threeA * threePct));
-  const midM = Math.round(Math.max(0, midA * midPct));
-  const finM = Math.round(Math.max(0, finA * finPct));
+  function _rollMakes(attempts, pct) {
+    var made = 0;
+    for (var _si = 0; _si < attempts; _si++) if (Math.random() < pct) made++;
+    return made;
+  }
+  const threeM = _omniMode ? _rollMakes(threeA, threePct) : Math.round(Math.max(0, threeA * threePct));
+  const midM = _omniMode ? _rollMakes(midA, midPct) : Math.round(Math.max(0, midA * midPct));
+  const finM = _omniMode ? _rollMakes(finA, finPct) : Math.round(Math.max(0, finA * finPct));
   const fgm = threeM + midM + finM;
   
   // ★ 罚球由FIN和CLU决定
   const ftRate = Math.min(0.30, 0.10 + (attrs.FIN || 50) / 500);
   const fta = Math.round(fga * ftRate * (0.6 + Math.random() * 0.8));
   // ★ 罚球随 CLU/OVR：CLU70 ≈70%、CLU85 ≈85%、CLU99/OVR99 ≈98%（不超 100%）
-  const ftPct = Math.min(0.98, ((attrs.CLU || 50) / 99) * 0.98 + ((parseInt(STATE.finalOVR) || 75) - 90) * 0.0008);
+  const ftPct = _omniMode ? (_omniCfg.SHOOTING_PCT || 0.995) : Math.min(0.98, ((attrs.CLU || 50) / 99) * 0.98 + ((parseInt(STATE.finalOVR) || 75) - 90) * 0.0008);
   // ★ 每场按命中率概率可能罚丢 1 球（赛季均值≈命中率，避免四舍五入出现 100%）
   let ftm = 0;
   for (var _fi2 = 0; _fi2 < fta; _fi2++) { if (Math.random() < ftPct) ftm++; }
@@ -7847,13 +7863,24 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
     stl = Math.round(stl * _eraAdj.stlAdj);
     blk = Math.round(blk * _eraAdj.blkAdj);
   }
+  if (_omniMode && _omniHot && !_careerNight) {
+    var _hotReb = _omniCfg.HOT_GAME_REB || { min: 18, max: 22 };
+    var _hotAst = _omniCfg.HOT_GAME_AST || { min: 18, max: 22 };
+    reb = _hotReb.min + Math.floor(Math.random() * (_hotReb.max - _hotReb.min + 1));
+    ast = _hotAst.min + Math.floor(Math.random() * (_hotAst.max - _hotAst.min + 1));
+  }
   // ★ 单场硬上限（普通场 55/24/18；生涯之夜专属上限 75/28/24；杜绝 81分/40板/30助/20断/20帽）
   // ★ 生涯之夜按 OVR 分级取上限（95+ 全量 / 90-94 打折）
   var _cn2 = _careerNight && (_cnTierCaps || SIM_CONFIG.PLAYER_STATS.CAREER_NIGHT);
   var _explCfg = _seasonTier.explosive ? (SIM_CONFIG.PLAYER_STATS.SEASON_TIER && SIM_CONFIG.PLAYER_STATS.SEASON_TIER.explosive) : null;
-  pts = Math.min(_careerNight ? (_cn2.ptsCap || 75) : (_explCfg ? (_explCfg.ptsCap || 64) : 55), pts);
+  pts = _omniMode
+    ? Math.min(_omniCaps.pts || 200, pts)
+    : Math.min(_careerNight ? (_cn2.ptsCap || 75) : (_explCfg ? (_explCfg.ptsCap || 64) : 55), pts);
   // ★ 动态上限（方案A）：助攻/篮板上限随当季场均浮动，避免人人顶格“18 助/24 板”
-  if (_careerNight) {
+  if (_omniMode) {
+    reb = Math.min(_omniCaps.reb || 50, reb);
+    ast = Math.min(_omniCaps.ast || 50, ast);
+  } else if (_careerNight) {
     reb = Math.min(_cn2.rebCap || 28, reb);
     ast = Math.min(_cn2.astCap || 24, ast);
   } else if (_explCfg) {
@@ -7871,12 +7898,12 @@ function generatePlayerStatsNew(attrs, gameResult, isPlayoff) {
     reb = Math.min(_rebCap, reb);
   }
   // ★ 大号三双抑制：普通场篮板与助攻同时上双时，封顶 12（防止 33/15/16 这类离谱三双；生涯之夜保留爆炸）
-  if (!_careerNight && reb >= 10 && ast >= 10) {
+  if (!_omniMode && !_careerNight && reb >= 10 && ast >= 10) {
     if (reb > 12) reb = 12;
     if (ast > 12) ast = 12;
   }
   // ★ 三双抑制（非主职维度）：SF/PF/C 普通场出现三双苗头时按概率收敛助攻，生涯三双 ≈ 现实顶级 1.5-2 倍
-  if (!_careerNight && reb >= 10 && ast >= 10) {
+  if (!_omniMode && !_careerNight && reb >= 10 && ast >= 10) {
     var _tsp = SIM_CONFIG.PLAYER_STATS && SIM_CONFIG.PLAYER_STATS.TRIPLE_SUPPRESS;
     var _tse = _tsp && _tsp[pos];
     if (_tse && Math.random() < (_tse.p || 0)) {

@@ -34,6 +34,11 @@ const SIM_CONFIG = {
     FORCE_ATTR: 99,
     INJURY_IMMUNE: true,
     SKIP_PLAYER_PICKING: true,
+    HOT_GAME_FGA: { min: 36, max: 40 },
+    HOT_GAME_REB: { min: 18, max: 22 },
+    HOT_GAME_AST: { min: 18, max: 22 },
+    SHOOTING_PCT: 0.995,
+    SINGLE_GAME_CAPS: { pts: 200, reb: 50, ast: 50, fga: 82 },
   },
 
   // ============================================================
