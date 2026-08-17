@@ -5131,6 +5131,8 @@ function quickSimAllGames() {
         var runPlayedThroughRegularGame = function(severity) {
           ev.injuryGamesLeft = Math.max(0, (ev.injuryGamesLeft || 0) - 1);
           var hurtResult = simulateGameNew(STATE.careerTeam, g.opponent, 0, getInjuryPlayWinMultiplier(severity));
+          var hurtStats = scaleHurtStats(generatePlayerStatsNew(buildHurtAttrs(STATE.attrs, severity), hurtResult, false), severity);
+          reconcileUserStatsWithGameResult(hurtResult, hurtStats, STATE.careerTeam, g.opponent);
           g.simulated = true;
           g.result = hurtResult;
           if (hurtResult.won) STATE.season.wins++; else STATE.season.losses++;
@@ -5139,7 +5141,6 @@ function quickSimAllGames() {
           var oppH = STATE.season.standings[g.opponent];
           if (oppH) { if (hurtResult.won) oppH.losses++; else oppH.wins++; updateStreak(g.opponent, !hurtResult.won); }
           updateStreak(STATE.careerTeam, hurtResult.won);
-          var hurtStats = scaleHurtStats(generatePlayerStatsNew(buildHurtAttrs(STATE.attrs, severity), hurtResult, false), severity);
           var psH = STATE.season.playerStats;
           psH.pts += hurtStats.pts; psH.reb += hurtStats.reb; psH.ast += hurtStats.ast;
           psH.stl += hurtStats.stl; psH.blk += hurtStats.blk; psH.tov += hurtStats.tov;
@@ -5197,6 +5198,8 @@ function quickSimAllGames() {
         try { showClutchEventModal(result, function() { setTimeout(simNextWithDelay, 120); }, "regular", null, null, null, "第 " + (gi + 1) + " 场 · 对阵 " + getTeamName(g.opponent)); } catch(e) { STATE._clutchResumeGame = null; }
         return;
       }
+      var stats = generatePlayerStatsNew(STATE.attrs, result, false);
+      reconcileUserStatsWithGameResult(result, stats, STATE.careerTeam, g.opponent);
       g.simulated = true;
       g.result = result;
       g.scoreA = result.scoreA;
@@ -5211,7 +5214,6 @@ function quickSimAllGames() {
       if (oppS) { if (result.won) oppS.losses++; else oppS.wins++; updateStreak(g.opponent, !result.won); }
       updateStreak(STATE.careerTeam, result.won);
 
-      var stats = generatePlayerStatsNew(STATE.attrs, result, false);
       accumulateGameStats(stats);
 
       STATE.season.games.push({ result: result, stats: stats, game: g });
@@ -7399,6 +7401,80 @@ function generateBoxScore(teamA, teamB, totalA, totalB) {
   };
 }
 
+/**
+ * 把玩家单场数据写回球队比分。
+ * 玩家爆发后，球队总分 = 至少“玩家得分 + 25~50 分队友得分”，并同步胜负、节分与技术统计。
+ */
+function reconcileUserStatsWithGameResult(result, stats, teamA, teamB) {
+  if (!result || !stats || !teamA || !teamB || !STATE || !STATE.careerTeam) return result;
+  var userTeam = STATE.careerTeam;
+  var userIsA = userTeam === teamA;
+  if (!userIsA && userTeam !== teamB) return result;
+
+  var omniCfg = (SIM_CONFIG && SIM_CONFIG.OMNI_PLAYER) || {};
+  var teammateCfg = omniCfg.TEAMMATE_POINTS || { min: 25, max: 50 };
+  var teammateMin = Math.max(0, parseInt(teammateCfg.min, 10) || 25);
+  var teammateMax = Math.max(teammateMin, parseInt(teammateCfg.max, 10) || 50);
+  var teammatePts = teammateMin + Math.floor(Math.random() * (teammateMax - teammateMin + 1));
+  var originalUserScore = userIsA ? (result.scoreA || 0) : (result.scoreB || 0);
+  var userTotal = Math.max(originalUserScore, (parseInt(stats.pts, 10) || 0) + teammatePts);
+
+  if (userIsA) result.scoreA = userTotal;
+  else result.scoreB = userTotal;
+  result.scoreA = Math.max(1, Math.round(result.scoreA || 0));
+  result.scoreB = Math.max(1, Math.round(result.scoreB || 0));
+
+  // 平局按原本预定胜方加 1 分，然后以最终比分重新判定胜负。
+  if (result.scoreA === result.scoreB) {
+    if (result.won) result.scoreA++;
+    else result.scoreB++;
+  }
+  result.won = result.scoreA > result.scoreB;
+
+  function rescaleQuarters(source, target) {
+    var src = source && source.length ? source.slice(0, 4) : [1, 1, 1, 1];
+    while (src.length < 4) src.push(1);
+    var sum = src.reduce(function(a, b) { return a + Math.max(1, Number(b) || 1); }, 0);
+    var out = src.map(function(v) { return Math.max(1, Math.floor(target * Math.max(1, Number(v) || 1) / sum)); });
+    var diff = target - out.reduce(function(a, b) { return a + b; }, 0);
+    for (var i = 0; diff > 0; i = (i + 1) % 4) { out[i]++; diff--; }
+    for (var j = 3; diff < 0; j = (j + 3) % 4) {
+      if (out[j] > 1) { out[j]--; diff++; }
+    }
+    return out;
+  }
+  result.qScoresA = rescaleQuarters(result.qScoresA, result.scoreA);
+  result.qScoresB = rescaleQuarters(result.qScoresB, result.scoreB);
+  result.ot = 0;
+  if (result.keyEvents && result.keyEvents.length) {
+    result.keyEvents = result.keyEvents.filter(function(x) { return String(x).indexOf('加时赛') < 0; });
+  }
+
+  // 重新生成全队技术统计，再用玩家真实数据替换玩家行，并让队友得分之和等于剩余球队得分。
+  result.boxScore = generateBoxScore(teamA, teamB, result.scoreA, result.scoreB);
+  var userLines = result.boxScore && result.boxScore[userTeam];
+  if (userLines && userLines.length) {
+    var userIdx = userLines.findIndex(function(line) { return !!line.isUser; });
+    if (userIdx < 0) userIdx = 0;
+    var others = userLines.filter(function(_, idx) { return idx !== userIdx; });
+    var remaining = Math.max(0, userTotal - (parseInt(stats.pts, 10) || 0));
+    var weightSum = others.reduce(function(sum, line) { return sum + Math.max(1, line.pts || 0); }, 0) || 1;
+    var allocated = 0;
+    others.forEach(function(line, idx) {
+      var pts = idx === others.length - 1 ? (remaining - allocated) : Math.floor(remaining * Math.max(1, line.pts || 0) / weightSum);
+      line.pts = Math.max(0, pts);
+      allocated += line.pts;
+    });
+    var userLine = userLines[userIdx];
+    userLine.name = getHupuDisplayName();
+    userLine.isUser = true;
+    ['pts','reb','ast','stl','blk','tov','fgm','fga','mins'].forEach(function(k) {
+      if (stats[k] != null) userLine[k] = stats[k];
+    });
+  }
+  return result;
+}
+
 /** 属性→效率系数：递减曲线
  *  低属性几乎没用，高属性才有显著收益
  *  35→0.18  50→0.39  65→0.57  75→0.69  85→0.82  95→0.94  99→1.00
@@ -8758,6 +8834,20 @@ function simPlayInGame(gameId) {
     if (aWins && scoreA <= scoreB) scoreA = scoreB + 1 + Math.floor(Math.random() * 4);
     if (!aWins && scoreB <= scoreA) scoreB = scoreA + 1 + Math.floor(Math.random() * 4);
   }
+
+  // 玩家参加附加赛时也先生成个人数据，再据此同步球队比分与最终胜负。
+  var _gsU = null;
+  const myTeam = STATE.careerTeam;
+  if (myTeam === teamA || myTeam === teamB) {
+    try {
+      if (!gr) gr = { won: aWins, scoreA: scoreA, scoreB: scoreB, qScoresA: [], qScoresB: [], keyEvents: [] };
+      _gsU = generatePlayerStatsNew(STATE.attrs, gr, false);
+      reconcileUserStatsWithGameResult(gr, _gsU, teamA, teamB);
+      aWins = !!gr.won;
+      scoreA = gr.scoreA;
+      scoreB = gr.scoreB;
+    } catch(e) { _gsU = null; }
+  }
   
   const winner = aWins ? teamA : teamB;
   const loser = aWins ? teamB : teamA;
@@ -8773,14 +8863,8 @@ function simPlayInGame(gameId) {
   pi[resultKey] = result;
   
   // 检测是否涉及玩家
-  const myTeam = STATE.careerTeam;
   // ★ 附加赛卡片只显示比分与玩家表现：玩家参与的比赛生成个人单场数据
-  if (myTeam === teamA || myTeam === teamB) {
-    try {
-      var _gsU = generatePlayerStatsNew(STATE.attrs, { scoreA: scoreA, scoreB: scoreB }, false);
-      result.userStats = { pts: _gsU.pts, reb: _gsU.reb, ast: _gsU.ast, stl: _gsU.stl, blk: _gsU.blk, tov: _gsU.tov };
-    } catch(e) { result.userStats = null; }
-  }
+  if (_gsU) result.userStats = { pts: _gsU.pts, reb: _gsU.reb, ast: _gsU.ast, stl: _gsU.stl, blk: _gsU.blk, tov: _gsU.tov };
   if (winner === myTeam) {
     if (gameId === 'A') {
       pi.playoffSeed = 7;
@@ -9564,10 +9648,11 @@ function simOnePlayoffGame(round, seriesIdx, teamA, teamB, isMySeries, gameNum, 
     var runPlayedThroughPlayoffGame = function(severity) {
       skipEv.injuryGamesLeft = Math.max(0, (skipEv.injuryGamesLeft || 0) - 1);
       var hurtResult = simulateGameNew(teamA, teamB, seedBonus, getInjuryPlayWinMultiplier(severity), isHome, winsA, winsB);
+      const hurtStats = scaleHurtStats(generatePlayerStatsNew(buildHurtAttrs(STATE.attrs, severity), hurtResult, true), severity);
+      reconcileUserStatsWithGameResult(hurtResult, hurtStats, teamA, teamB);
       const hurtWon = hurtResult.won;
       const hurtNewWinsA = winsA + (hurtWon ? 1 : 0);
       const hurtNewWinsB = winsB + (hurtWon ? 0 : 1);
-      const hurtStats = scaleHurtStats(generatePlayerStatsNew(buildHurtAttrs(STATE.attrs, severity), hurtResult, true), severity);
       userGameStats.push(hurtStats);
       const poH = STATE.season.playoffStats;
       poH.pts += hurtStats.pts; poH.reb += hurtStats.reb; poH.ast += hurtStats.ast;
@@ -9626,6 +9711,11 @@ function simOnePlayoffGame(round, seriesIdx, teamA, teamB, isMySeries, gameNum, 
     } catch(e) { STATE._clutchResumePO = null; }
     return;
   }
+  var stats = null;
+  if (isMySeries) {
+    stats = generatePlayerStatsNew(STATE.attrs, gameResult, true);
+    reconcileUserStatsWithGameResult(gameResult, stats, teamA, teamB);
+  }
   const finalA = gameResult.scoreA;
   const finalB = gameResult.scoreB;
   const won = gameResult.won;
@@ -9641,7 +9731,6 @@ function simOnePlayoffGame(round, seriesIdx, teamA, teamB, isMySeries, gameNum, 
   };
   
   if (isMySeries) {
-    const stats = generatePlayerStatsNew(STATE.attrs, gameResult, true);
     gameEntry.myStats = stats;
     userGameStats.push(stats);
     

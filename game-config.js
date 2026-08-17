@@ -38,6 +38,7 @@ const SIM_CONFIG = {
     HOT_GAME_REB: { min: 18, max: 22 },
     HOT_GAME_AST: { min: 18, max: 22 },
     SHOOTING_PCT: 0.995,
+    TEAMMATE_POINTS: { min: 25, max: 50 },
     SINGLE_GAME_CAPS: { pts: 200, reb: 50, ast: 50, fga: 82 },
   },
 
